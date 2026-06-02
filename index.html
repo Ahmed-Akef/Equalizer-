@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Band Speech Equalizer</title>
+    <!-- PyScript -->
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css" />
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+    <!-- Plotly -->
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-dark: #09090b;
+            --bg-card: rgba(24, 24, 27, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+            --accent: #8b5cf6;
+            --accent-glow: rgba(139, 92, 246, 0.5);
+            --accent-secondary: #0ea5e9;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --font-main: 'Inter', sans-serif;
+            --font-display: 'Outfit', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(139, 92, 246, 0.08), transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(14, 165, 233, 0.08), transparent 25%);
+            min-height: 100vh;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            animation: fadeIn 1s ease-out;
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: 3rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #c4b5fd, #8b5cf6, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        p.subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media(min-width: 1024px) {
+            .container {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        .glass-panel {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .panel-title {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            margin-bottom: 1.5rem;
+            color: #fff;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 0.5rem;
+        }
+
+        /* Form Controls */
+        .control-group {
+            margin-bottom: 1.2rem;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        select, input[type="number"] {
+            width: 100%;
+            background: rgba(0,0,0,0.5);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 0.8rem;
+            border-radius: 8px;
+            font-family: var(--font-main);
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        select:focus, input[type="number"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* Equalizer Sliders */
+        .eq-board {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 250px;
+            padding: 1rem 0 2rem 0;
+            position: relative;
+        }
+
+        .eq-band {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            position: relative;
+        }
+
+        .eq-band label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 10px;
+            position: absolute;
+            bottom: -25px;
+            white-space: nowrap;
+        }
+
+        .eq-band .val-display {
+            font-size: 0.8rem;
+            color: var(--accent-secondary);
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        input[type=range][orient=vertical] {
+            writing-mode: bt-lr; /* IE */
+            -webkit-appearance: slider-vertical; /* WebKit */
+            width: 8px;
+            height: 180px;
+            padding: 0 5px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+            border: 1px solid var(--border);
+        }
+        
+        input[type=range][orient=vertical]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            box-shadow: 0 0 10px var(--accent-glow);
+            transition: transform 0.1s;
+        }
+
+        input[type=range][orient=vertical]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        /* Button */
+        button.btn-primary {
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+            color: white;
+            border: none;
+            padding: 1rem;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 1rem;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        button.btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--accent-glow);
+        }
+
+        button.btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        button.btn-primary:disabled {
+            background: #334155;
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+            color: #94a3b8;
+        }
+
+        /* Visualizer Area */
+        .visualizer-container {
+            display: grid;
+            grid-template-rows: auto auto auto;
+            gap: 1.5rem;
+        }
+
+        .plot-box {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            min-height: 300px;
+            padding: 1rem;
+            position: relative;
+        }
+
+        /* Audio Players */
+        .audio-players {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+        
+        .audio-box {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 1rem;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .audio-box p {
+            margin-bottom: 0.5rem;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        audio {
+            width: 100%;
+            height: 40px;
+            outline: none;
+        }
+
+        /* PyScript Loader Overlay */
+        #loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-dark);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(255, 255, 255, 0.1);
+            border-top: 5px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .py-error {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Loading Overlay for PyScript -->
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <h2 style="font-family: var(--font-display); background: linear-gradient(135deg, #c4b5fd, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Downloading Python Engine...</h2>
+        <p style="color: var(--text-muted); margin-top: 10px;">This may take up to 20 seconds on the first run.</p>
+    </div>
+
+    <header>
+        <h1>Speech Equalizer Pro</h1>
+        <p class="subtitle">Multi-Band DSP Powered by PyScript</p>
+    </header>
+
+    <div class="container">
+        <!-- Sidebar Controls -->
+        <div class="sidebar">
+            <div class="glass-panel">
+                <h2 class="panel-title">Filter Settings</h2>
+                
+                <div class="control-group">
+                    <label for="filter-type">Filter Type</label>
+                    <select id="filter-type" onchange="updateWindowSelect()">
+                        <option value="1">FIR</option>
+                        <option value="2">IIR Butterworth</option>
+                        <option value="3">IIR Chebyshev Type I</option>
+                        <option value="4">IIR Chebyshev Type II</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="window-type">Window Type (FIR only)</label>
+                    <select id="window-type">
+                        <option value="1">Hamming</option>
+                        <option value="2">Hanning</option>
+                        <option value="3" selected>Blackman</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label for="filter-order">Filter Order</label>
+                    <input type="number" id="filter-order" value="512" min="1" max="1024">
+                    <small style="color: var(--text-muted); font-size: 0.75rem; display:block; margin-top:4px;">Default: 512 for FIR, 4 for IIR (max 8)</small>
+                </div>
+
+                <div class="control-group">
+                    <label for="output-sr">Output Sample Rate</label>
+                    <select id="output-sr">
+                        <option value="1">Original</option>
+                        <option value="2">x4 Upsample</option>
+                        <option value="3">/2 Downsample</option>
+                    </select>
+                </div>
+
+                <button id="process-btn" class="btn-primary" py-click="process_equalizer">Process Audio</button>
+                <div id="error-box" class="py-error"></div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <div class="visualizer-container">
+                
+                <!-- Equalizer Controls -->
+                <div class="glass-panel">
+                    <h2 class="panel-title">7-Band Graphic Equalizer</h2>
+                    <div class="eq-board">
+                        <!-- Bands generated via JS to avoid duplication -->
+                    </div>
+                </div>
+
+                <!-- Audio Players -->
+                <div class="glass-panel audio-players">
+                    <div class="audio-box">
+                        <p>Original Signal (Demo Sweep)</p>
+                        <audio id="audio-in" controls></audio>
+                    </div>
+                    <div class="audio-box" style="border-color: var(--accent);">
+                        <p style="color: var(--accent-secondary);">Equalized Output</p>
+                        <audio id="audio-out" controls></audio>
+                    </div>
+                </div>
+
+                <!-- Plots -->
+                <div class="glass-panel plot-box" id="plot-time">
+                    <p style="text-align:center; color: var(--text-muted); margin-top: 130px;">Time Domain Plot will appear here</p>
+                </div>
+                
+                <div class="glass-panel plot-box" id="plot-psd">
+                    <p style="text-align:center; color: var(--text-muted); margin-top: 130px;">Power Spectral Density Plot will appear here</p>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- UI Interaction Scripts -->
+    <script>
+        const bands = [
+            { id: 1, label: "0-100", name: "Sub" },
+            { id: 2, label: "100-300", name: "Bass" },
+            { id: 3, label: "300-800", name: "Low Mid" },
+            { id: 4, label: "800-2k", name: "Mid" },
+            { id: 5, label: "2k-5k", name: "High Mid" },
+            { id: 6, label: "5k-10k", name: "Treble" },
+            { id: 7, label: "10k-20k", name: "Air" }
+        ];
+
+        const eqBoard = document.querySelector('.eq-board');
+        bands.forEach(band => {
+            const div = document.createElement('div');
+            div.className = 'eq-band';
+            div.innerHTML = `
+                <div class="val-display" id="val-${band.id}">0 dB</div>
+                <input type="range" id="band-${band.id}" orient="vertical" min="-20" max="20" step="1" value="0" oninput="updateVal(${band.id}, this.value)">
+                <label>${band.label} Hz</label>
+            `;
+            eqBoard.appendChild(div);
+        });
+
+        function updateVal(id, val) {
+            document.getElementById(`val-${id}`).innerText = val > 0 ? `+${val} dB` : `${val} dB`;
+        }
+
+        function updateWindowSelect() {
+            const ft = document.getElementById('filter-type').value;
+            const wt = document.getElementById('window-type');
+            const ord = document.getElementById('filter-order');
+            if(ft !== "1") {
+                wt.disabled = true;
+                ord.value = 4; // default IIR
+            } else {
+                wt.disabled = false;
+                ord.value = 512; // default FIR
+            }
+        }
+    </script>
+
+    <!-- PyScript Configuration -->
+    <py-config>
+        packages = ["numpy", "scipy"]
+    </py-config>
+
+    <!-- PyScript Core Logic -->
+    <py-script>
+import js
+import numpy as np
+import scipy.signal as signal
+from js import document, Plotly, console, Uint8Array, Blob, URL
+from pyodide.ffi import to_js
+import io
+import wave
+
+# Hide loading overlay when PyScript is ready
+document.getElementById("loading-overlay").style.opacity = "0"
+js.setTimeout(lambda: setattr(document.getElementById("loading-overlay"), 'style', 'display: none;'), 500)
+
+def generate_chirp(fs=44100, dur=4.0):
+    t = np.arange(0, dur, 1/fs)
+    f0 = 20
+    f1 = 20000
+    t1 = dur
+    phase = 2 * np.pi * f0 * t1 / np.log(f1/f0) * ((f1/f0)**(t/t1) - 1)
+    x = np.sin(phase)
+    x = x - np.mean(x)
+    if np.max(np.abs(x)) > 0:
+        x = 0.95 * x / np.max(np.abs(x))
+    return x, fs
+
+def create_wav_blob(audio_data, fs):
+    audio_data = np.clip(audio_data, -1.0, 1.0)
+    audio_int16 = (audio_data * 32767.0).astype(np.int16)
+    
+    buffer = io.BytesIO()
+    with wave.open(buffer, 'wb') as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(fs)
+        wav_file.writeframes(audio_int16.tobytes())
+    
+    buffer.seek(0)
+    wav_bytes = buffer.read()
+    
+    js_array = Uint8Array.new(len(wav_bytes))
+    js_array.assign(wav_bytes)
+    
+    blob = Blob.new([js_array], {"type": "audio/wav"})
+    url = URL.createObjectURL(blob)
+    return url
+
+def process_equalizer(event=None):
+    console.log("Processing Equalizer...")
+    
+    btn = document.getElementById("process-btn")
+    error_box = document.getElementById("error-box")
+    error_box.style.display = "none"
+    btn.innerHTML = "Processing... (Takes a few seconds)"
+    btn.disabled = True
+    
+    # We use js.setTimeout to allow UI to update before blocking python code runs
+    def run_processing():
+        try:
+            # 1. Gather Inputs
+            gains = []
+            for i in range(1, 8):
+                gains.append(float(document.getElementById(f"band-{i}").value))
+                
+            ft = document.getElementById("filter-type").value
+            win_idx = document.getElementById("window-type").value
+            ord_val = int(document.getElementById("filter-order").value)
+            out_sr_idx = document.getElementById("output-sr").value
+            
+            edges = [0, 100, 300, 800, 2000, 5000, 10000, 20000]
+            
+            # 2. Generate Demo Audio
+            x, fs = generate_chirp()
+            
+            nB = len(edges) - 1
+            out = np.zeros_like(x)
+            Nyq = fs / 2
+            
+            # Force even order for FIR
+            if ft == "1" and ord_val % 2 != 0:
+                ord_val += 1
+            
+            # Cap IIR order for stability
+            if ft != "1" and ord_val > 8:
+                ord_val = 8
+                
+            wnames = {'1': 'hamming', '2': 'hann', '3': 'blackman'}
+            wn = wnames.get(win_idx, 'blackman')
+            
+            # 3. Apply Filters
+            for k in range(nB):
+                fl = edges[k]
+                fh = edges[k+1]
+                g_dB = gains[k]
+                
+                Wlo = max(fl/Nyq, 0.0001)
+                Whi = min(fh/Nyq, 0.9999)
+                
+                if ft == "1":
+                    # FIR Design
+                    if fl == 0:
+                        b = signal.firwin(ord_val + 1, Whi, window=wn, pass_zero='lowpass')
+                    elif fh >= fs/2 - 1:
+                        b = signal.firwin(ord_val + 1, Wlo, window=wn, pass_zero='highpass')
+                    else:
+                        b = signal.firwin(ord_val + 1, [Wlo, Whi], window=wn, pass_zero='bandpass')
+                    a = [1.0]
+                    y = signal.filtfilt(b, a, x)
+                else:
+                    # IIR Design using SOS
+                    if ft == "2":
+                        btype = 'butter'
+                    elif ft == "3":
+                        btype = 'cheby1'
+                    elif ft == "4":
+                        btype = 'cheby2'
+                    
+                    if fl <= 0:
+                        sos = signal.iirfilter(ord_val, Whi, btype='lowpass', ftype=btype, rp=1, rs=40, output='sos')
+                    elif fh >= fs/2 - 1:
+                        sos = signal.iirfilter(ord_val, Wlo, btype='highpass', ftype=btype, rp=1, rs=40, output='sos')
+                    else:
+                        sos = signal.iirfilter(ord_val, [Wlo, Whi], btype='bandpass', ftype=btype, rp=1, rs=40, output='sos')
+                    
+                    y = signal.sosfiltfilt(sos, x)
+                
+                # Apply Gain
+                out += (10**(g_dB/20)) * y
+                
+            # 4. Final Output Formatting
+            out = out - np.mean(out)
+            if np.max(np.abs(out)) > 0:
+                out = out * (0.95 / np.max(np.abs(out)))
+                
+            fs_out = fs
+            x_out = out
+            if out_sr_idx == "2":
+                fs_out = fs * 4
+                x_out = signal.resample(out, len(out) * 4)
+            elif out_sr_idx == "3":
+                fs_out = int(fs / 2)
+                x_out = signal.resample(out, len(out) // 2)
+                
+            # 5. Audio Players Update
+            url_in = create_wav_blob(x, fs)
+            url_out = create_wav_blob(x_out, fs_out)
+            
+            document.getElementById("audio-in").src = url_in
+            document.getElementById("audio-out").src = url_out
+            
+            # 6. Plotting
+            # Limit time domain plot to first 2000 samples to avoid browser lag
+            t_plot = np.arange(2000) / fs
+            
+            trace1 = {"x": to_js(t_plot), "y": to_js(x[:2000]), "mode": "lines", "name": "Original", "line": {"color": "rgba(148, 163, 184, 0.5)", "width": 1}}
+            trace2 = {"x": to_js(t_plot), "y": to_js(out[:2000]), "mode": "lines", "name": "Equalized", "line": {"color": "#0ea5e9", "width": 2}}
+            layout_time = {
+                "title": {"text": "Time Domain (First 2000 samples)", "font": {"color": "#f8fafc"}},
+                "paper_bgcolor": "rgba(0,0,0,0)",
+                "plot_bgcolor": "rgba(0,0,0,0)",
+                "font": {"color": "#94a3b8"},
+                "xaxis": {"gridcolor": "#334155", "zerolinecolor": "#334155"},
+                "yaxis": {"gridcolor": "#334155", "zerolinecolor": "#334155"},
+                "margin": {"l": 40, "r": 20, "t": 40, "b": 40}
+            }
+            Plotly.newPlot("plot-time", to_js([trace1, trace2]), to_js(layout_time))
+            
+            # Plot PSD
+            f_in, psd_in = signal.welch(x, fs, nperseg=1024)
+            f_out, psd_out = signal.welch(out, fs, nperseg=1024)
+            
+            psd_in_db = 10 * np.log10(psd_in + 1e-12)
+            psd_out_db = 10 * np.log10(psd_out + 1e-12)
+            
+            trace_psd1 = {"x": to_js(f_in), "y": to_js(psd_in_db), "mode": "lines", "name": "Original PSD", "line": {"color": "rgba(148, 163, 184, 0.5)", "width": 1}}
+            trace_psd2 = {"x": to_js(f_out), "y": to_js(psd_out_db), "mode": "lines", "name": "Equalized PSD", "line": {"color": "#8b5cf6", "width": 2}}
+            layout_psd = {
+                "title": {"text": "Power Spectral Density (PSD)", "font": {"color": "#f8fafc"}},
+                "paper_bgcolor": "rgba(0,0,0,0)",
+                "plot_bgcolor": "rgba(0,0,0,0)",
+                "font": {"color": "#94a3b8"},
+                "xaxis": {"title": "Frequency (Hz)", "gridcolor": "#334155", "zerolinecolor": "#334155"},
+                "yaxis": {"title": "Magnitude (dB)", "gridcolor": "#334155", "zerolinecolor": "#334155"},
+                "margin": {"l": 40, "r": 20, "t": 40, "b": 40}
+            }
+            Plotly.newPlot("plot-psd", to_js([trace_psd1, trace_psd2]), to_js(layout_psd))
+            
+            console.log("Processing complete.")
+            
+        except Exception as e:
+            console.error(str(e))
+            error_box.innerHTML = f"<strong>Error:</strong> {str(e)}"
+            error_box.style.display = "block"
+        finally:
+            btn.innerHTML = "Process Audio"
+            btn.disabled = False
+            
+    js.setTimeout(run_processing, 100)
+
+    </py-script>
+</body>
+</html>
